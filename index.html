@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulk SMS Sender</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState } = React;
+        
+        // Lucide Icons as inline SVG components
+        const Send = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+        );
+        
+        const UserPlus = ({ size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="8.5" cy="7" r="4"></circle>
+                <line x1="20" y1="8" x2="20" y2="14"></line>
+                <line x1="23" y1="11" x2="17" y2="11"></line>
+            </svg>
+        );
+        
+        const Trash2 = ({ size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+            </svg>
+        );
+        
+        const CheckCircle = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+        );
+        
+        const XCircle = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="15" y1="9" x2="9" y2="15"></line>
+                <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+        );
+        
+        const Loader = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <line x1="12" y1="2" x2="12" y2="6"></line>
+                <line x1="12" y1="18" x2="12" y2="22"></line>
+                <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+                <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+                <line x1="2" y1="12" x2="6" y2="12"></line>
+                <line x1="18" y1="12" x2="22" y2="12"></line>
+                <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
+                <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
+            </svg>
+        );
+
+        function BulkSMSApp() {
+          const [phoneNumbers, setPhoneNumbers] = useState(['']);
+          const [message, setMessage] = useState('');
+          const [apiKey, setApiKey] = useState('');
+          const [accountSid, setAccountSid] = useState('');
+          const [fromNumber, setFromNumber] = useState('');
+          const [results, setResults] = useState([]);
+          const [sending, setSending] = useState(false);
+
+          const addPhoneField = () => {
+            setPhoneNumbers([...phoneNumbers, '']);
+          };
+
+          const removePhoneField = (index) => {
+            const newNumbers = phoneNumbers.filter((_, i) => i !== index);
+            setPhoneNumbers(newNumbers.length ? newNumbers : ['']);
+          };
+
+          const updatePhoneNumber = (index, value) => {
+            const newNumbers = [...phoneNumbers];
+            newNumbers[index] = value;
+            setPhoneNumbers(newNumbers);
+          };
+
+          const parsePhoneNumbers = (text) => {
+            return text
+              .split(/[\n,;]/)
+              .map(num => num.trim())
+              .filter(num => num.length > 0);
+          };
+
+          const handleBulkPaste = (e) => {
+            const pastedText = e.clipboardData.getData('text');
+            const numbers = parsePhoneNumbers(pastedText);
+            if (numbers.length > 1) {
+              e.preventDefault();
+              setPhoneNumbers(numbers);
+            }
+          };
+
+          const sendBulkSMS = async () => {
+            const validNumbers = phoneNumbers.filter(num => num.trim().length > 0);
+            
+            if (!validNumbers.length) {
+              alert('Please add at least one phone number');
+              return;
+            }
+            
+            if (!message.trim()) {
+              alert('Please enter a message');
+              return;
+            }
+
+            if (!apiKey || !accountSid || !fromNumber) {
+              alert('Please configure your API credentials');
+              return;
+            }
+
+            setSending(true);
+            setResults([]);
+
+            const newResults = [];
+
+            for (const number of validNumbers) {
+              try {
+                const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
+                
+                const response = await fetch(url, {
+                  method: 'POST',
+                  headers: {
+                    'Authorization': 'Basic ' + btoa(`${accountSid}:${apiKey}`),
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                  },
+                  body: new URLSearchParams({
+                    To: number,
+                    From: fromNumber,
+                    Body: message
+                  })
+                });
+
+                if (response.ok) {
+                  const data = await response.json();
+                  newResults.push({
+                    number,
+                    status: 'success',
+                    sid: data.sid
+                  });
+                } else {
+                  const error = await response.json();
+                  newResults.push({
+                    number,
+                    status: 'failed',
+                    error: error.message || 'Failed to send'
+                  });
+                }
+              } catch (error) {
+                newResults.push({
+                  number,
+                  status: 'failed',
+                  error: error.message
+                });
+              }
+
+              setResults([...newResults]);
+              await new Promise(resolve => setTimeout(resolve, 300));
+            }
+
+            setSending(false);
+          };
+
+          const messageLength = message.length;
+          const smsCount = Math.ceil(messageLength / 160);
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+              <div className="max-w-4xl mx-auto">
+                <div className="bg-white rounded-2xl shadow-xl p-8">
+                  <h1 className="text-3xl font-bold text-gray-800 mb-2 flex items-center gap-3">
+                    <Send size={32} className="text-indigo-600" />
+                    Bulk SMS Sender
+                  </h1>
+                  <p className="text-gray-600 mb-6">Send messages to multiple recipients at once</p>
+
+                  <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <h2 className="font-semibold text-gray-800 mb-3">API Configuration (Twilio)</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <input
+                        type="text"
+                        placeholder="Account SID"
+                        value={accountSid}
+                        onChange={(e) => setAccountSid(e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                      <input
+                        type="password"
+                        placeholder="Auth Token"
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                      <input
+                        type="text"
+                        placeholder="From Number (e.g., +1234567890)"
+                        value={fromNumber}
+                        onChange={(e) => setFromNumber(e.target.value)}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                    </div>
+                    <p className="text-xs text-gray-600 mt-2">
+                      Get credentials from <a href="https://www.twilio.com/console" target="_blank" rel="noopener" className="text-indigo-600 hover:underline">Twilio Console</a>
+                    </p>
+                  </div>
+
+                  <div className="mb-6">
+                    <h2 className="font-semibold text-gray-800 mb-3">Recipients</h2>
+                    <p className="text-sm text-gray-600 mb-3">Add numbers one by one, or paste multiple (comma/newline separated)</p>
+                    
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {phoneNumbers.map((number, index) => (
+                        <div key={index} className="flex gap-2">
+                          <input
+                            type="tel"
+                            placeholder="+1234567890"
+                            value={number}
+                            onChange={(e) => updatePhoneNumber(index, e.target.value)}
+                            onPaste={handleBulkPaste}
+                            className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                          />
+                          {phoneNumbers.length > 1 && (
+                            <button
+                              onClick={() => removePhoneField(index)}
+                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                            >
+                              <Trash2 size={20} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      onClick={addPhoneField}
+                      className="mt-3 flex items-center gap-2 px-4 py-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition font-medium"
+                    >
+                      <UserPlus size={20} />
+                      Add Another Number
+                    </button>
+                  </div>
+
+                  <div className="mb-6">
+                    <h2 className="font-semibold text-gray-800 mb-3">Message</h2>
+                    <textarea
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="Type your message here..."
+                      rows="5"
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
+                    />
+                    <div className="flex justify-between text-sm text-gray-600 mt-2">
+                      <span>{messageLength} characters</span>
+                      <span>{smsCount} SMS {smsCount > 1 ? 'messages' : 'message'}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={sendBulkSMS}
+                    disabled={sending}
+                    className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2 transition shadow-lg"
+                  >
+                    {sending ? (
+                      <>
+                        <Loader className="animate-spin" size={20} />
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send size={20} />
+                        Send to {phoneNumbers.filter(n => n.trim()).length} Recipients
+                      </>
+                    )}
+                  </button>
+
+                  {results.length > 0 && (
+                    <div className="mt-6">
+                      <h2 className="font-semibold text-gray-800 mb-3">Results</h2>
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {results.map((result, index) => (
+                          <div
+                            key={index}
+                            className={`p-3 rounded-lg flex items-center gap-3 ${
+                              result.status === 'success'
+                                ? 'bg-green-50 border border-green-200'
+                                : 'bg-red-50 border border-red-200'
+                            }`}
+                          >
+                            {result.status === 'success' ? (
+                              <CheckCircle className="text-green-600" size={20} />
+                            ) : (
+                              <XCircle className="text-red-600" size={20} />
+                            )}
+                            <div className="flex-1">
+                              <p className="font-medium text-gray-800">{result.number}</p>
+                              {result.error && (
+                                <p className="text-sm text-red-600">{result.error}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-6 bg-white rounded-lg p-6 shadow">
+                  <h3 className="font-semibold text-gray-800 mb-2">How to use:</h3>
+                  <ol className="list-decimal list-inside space-y-1 text-sm text-gray-600">
+                    <li>Sign up for a Twilio account at twilio.com</li>
+                    <li>Get your Account SID and Auth Token from the console</li>
+                    <li>Purchase a phone number or use your trial number</li>
+                    <li>Enter your credentials above</li>
+                    <li>Add recipient phone numbers (include country code, e.g., +234...)</li>
+                    <li>Type your message and click Send</li>
+                  </ol>
+                  <p className="text-xs text-gray-500 mt-3">
+                    Note: This demo uses Twilio. You can modify the code to use any SMS provider like Nexmo, MessageBird, Africa's Talking, etc.
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        ReactDOM.render(<BulkSMSApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
